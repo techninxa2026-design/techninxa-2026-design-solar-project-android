@@ -22,7 +22,7 @@ final class AndroidUpdater {
     private static final class ReleaseChangedException extends IOException {}
     private static final long LIMIT = 200L * 1024 * 1024;
     private static final AtomicBoolean BUSY = new AtomicBoolean(false);
-    private static final String BASE = "https://idcoldrs.com/app/download/";
+    private static final String BASE = "https://idcolda.com/app/download/";
     private static long version(PackageInfo p) {
         return Build.VERSION.SDK_INT >= 28 ? p.getLongVersionCode() : p.versionCode;
     }
