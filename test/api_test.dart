@@ -8,6 +8,11 @@ import 'package:idcolda/catalog.dart';
 
 http.Response jsonResponse(Object x,[int status=200])=>http.Response(jsonEncode(x),status,headers:{'content-type':'application/json'});
 void main(){
+ test('all Android APIs use the current IDCOLDA HTTPS origin',(){
+   expect(host,'idcolda.com');
+   expect(Uri.https(host,'/api/v1/auth/login').toString(),'https://idcolda.com/api/v1/auth/login');
+   expect(Uri.https(host,'/api/v1/public/android-release').toString(),'https://idcolda.com/api/v1/public/android-release');
+ });
  TestWidgetsFlutterBinding.ensureInitialized();
  setUp(()=>FlutterSecureStorage.setMockInitialValues({}));
  test('catalog includes exactly 151 unique reviewed operations',()async{final c=await Catalog.load();expect(c.operations.length,151);expect(c.operations.map((o)=>'${o.method} ${o.path}').toSet().length,151);expect(c.op('POST','/commands/dispatches/verify-completion-otp').fields.any((x)=>x['key']=='code'),true);});

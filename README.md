@@ -1,6 +1,6 @@
 # IDCOLDA Android — Tide Flow Motion
 
-Native Flutter application source for the existing IDCOLDA ASP.NET Core MVC backend. API: https://idcoldrs.com/api/v1. Existing Android application ID: com.techninxa.idcolda_ms. No separate database or backend.
+Native Flutter application source for the existing IDCOLDA ASP.NET Core MVC backend. API: https://idcolda.com/api/v1. Existing Android application ID: com.techninxa.idcolda_ms. No separate database or backend.
 
 ## Windows build
 
@@ -33,6 +33,6 @@ Flutter 3.47 defaults to Android compile SDK 36. file_picker 8.3.7 hardcodes API
 
 ## Verification and safety
 
-Backend baseline 08e53d4fc91a87abe4a12bd07a6d71bc8eb8f319; MVC draft PR #54 adds optional installer verification metadata, not deployed. Existing production API is used directly. The app does not contain server signing keys, passwords or database credentials. The server is the authority for all company access and permissions. Production mutations require explicit confirmation. Never use real customer records for destructive testing.
+Backend baseline 08e53d4fc91a87abe4a12bd07a6d71bc8eb8f319; MVC draft PR #54 adds optional installer verification metadata, not deployed. The intended production API is https://idcolda.com/api/v1; the MVC server must enable MobileApi:Enabled and supply a persistent 32+ byte MobileApi:SigningKeyBase64. Public /api requests otherwise return HTTP 503. Ensure the Cloudflare tunnel for idcolda.com reaches the running MVC app; domain changes alone do not turn on the mobile API. Existing MVC authentication, SQL-backed company permissions and the 151 route catalog remain unchanged. The app does not contain server signing keys, passwords or database credentials. The server is the authority for all company access and permissions. Production mutations require explicit confirmation. Never use real customer records for destructive testing.
 
 This is a source implementation candidate. Do not publish until GitHub Actions analyzer, unit tests and debug APK build pass, then test on real devices with designated accounts and test records. Route catalog completeness does not establish end-to-end feature parity. Full visual parity with every approved preview frame, Bengali copy, invitation App Links, installer SMS verification and release signing remain acceptance work. No inverter telemetry exists in the audited MVC baseline. Production SQL integration certification is not complete. Use the separate MVC repository for backend changes.

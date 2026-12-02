@@ -6,7 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
-const host = 'idcoldrs.com';
+// Single official HTTPS origin for IDCOLDA authentication, APIs and company links.
+const host = 'idcolda.com';
 Map<String,dynamic> obj(dynamic v) => v is Map ? Map<String,dynamic>.from(v) : <String,dynamic>{};
 List<Map<String,dynamic>> rows(dynamic v) => v is List ? v.whereType<Map>().map(obj).toList() : [];
 class ApiFailure implements Exception {
