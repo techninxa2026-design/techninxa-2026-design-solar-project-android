@@ -9,6 +9,12 @@ import 'package:idcolda/workspace_search.dart';
 class AdminFixture extends Api{
  @override Future<dynamic> get(String path,{Map<String,dynamic> query=const{},bool auth=true}) async=>{'items':[{'id':1,'name':'Solar Network','companyKind':'DemandAggregator','active':true},{'id':2,'name':'Installation Partner','companyKind':'Installer','active':false}],'memberCounts':{'1':3,'2':2}};
 }
+class FailingAdminFixture extends Api {
+ @override
+ Future<dynamic> get(String path,{Map<String,dynamic> query=const{},bool auth=true}) async {
+  throw ApiFailure(503,'Service unavailable. Try again later.',null,'qa-trace');
+ }
+}
 void main(){
  test('MVC permission catalog includes 19 exact keys with meaningful labels',(){
   expect(accessFeatures.length,19);
@@ -45,6 +51,25 @@ void main(){
   expect(find.text('Registered companies'),findsOneWidget);expect(find.text('2'),findsOneWidget);
   expect(tester.takeException(),isNull);
   await tester.scrollUntilVisible(find.text('Register company'),180);await tester.pumpAndSettle();expect(tester.takeException(),isNull);
+ });
+ testWidgets('Company request failure does not hide SuperAdmin create and workspace actions',(tester)async{
+  tester.view.physicalSize=const Size(390,900);
+  tester.view.devicePixelRatio=1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  final api=FailingAdminFixture();
+  addTearDown(api.dispose);
+  api.me={'fullName':'Platform administrator','isSuperAdmin':true,'accountStatus':'Approved'};
+  Future<void> noop()async{}
+  await tester.pumpWidget(MaterialApp(theme:tide(const Brand(),false),home:Scaffold(
+    body:AdminHome(api:api,brand:const Brand(),unread:0,
+      openCompanies:noop,openNotifications:noop,register:noop,choose:noop,openCompany:(_,__)async{}))));
+  await tester.pumpAndSettle();
+  expect(find.text('Register company'),findsOneWidget);
+  expect(find.text('Open workspace'),findsOneWidget);
+  expect(find.text('Unable to load companies'),findsOneWidget);
+  expect(find.textContaining('HTTP 503'),findsOneWidget);
+  expect(tester.takeException(),isNull);
  });
  testWidgets('Search bar uses requested feature wording',(tester)async{
   await tester.pumpWidget(MaterialApp(home:Scaffold(body:FeatureSearchBar(onTap:(){}))));

@@ -60,7 +60,14 @@ void main(){
     on ApiFailure catch(e){expect(e.status,400);expect(e.fields,['Name','Items[0].ProductId']);expect(e.traceId,'qa:0001');expect(e.toString(),isNot(contains('HTTP 400')));expect(e.toString(),isNot(contains('qa:0001')));expect(e.diagnosticSummary,contains('HTTP 400'));}
     a.dispose();
   });
-  test('do not replay invalid commands or expose server exception bodies',()async{
+  test('safe HTTP diagnostics describe failures without server secrets',(){
+    final failure=ApiFailure(503,'Service unavailable. Try again later.',null,'qa:1234');
+    expect(userError(failure),'Service unavailable. Try again later.');
+    expect(userErrorWithReference(failure),contains('HTTP 503'));
+    expect(userErrorWithReference(failure),contains('Reference: qa:1234'));
+    expect(userErrorWithReference(failure),isNot(contains('accessToken')));
+ });
+ test('do not replay invalid commands or expose server exception bodies',()async{
     var calls=0;final a=Api(client:MockClient((_)async{calls++;return jsonResponse({'title':'SQL Exception: private value','traceId':'qa:0002'},500);}));
     try{await a.request('POST','/public/register',auth:false,mode:'urlencoded',data:{'FullName':'Test'});fail('Expected failure');}
     on ApiFailure catch(e){expect(e.status,500);expect(e.toString(),isNot(contains('private value')));expect(e.traceId,'qa:0002');}

@@ -24,36 +24,67 @@ class _AdminHomeState extends State<AdminHome>{
  Future<void> after(Future<void> Function() action)async{await action();if(mounted)await reload();}
  @override Widget build(BuildContext c){
   final t=Theme.of(c);final s=t.colorScheme;final name=widget.api.me['fullName']?.toString().trim()??'';
-  return RefreshIndicator(onRefresh:reload,child:ListView(physics:const AlwaysScrollableScrollPhysics(),padding:const EdgeInsets.fromLTRB(18,14,18,24),children:[
-   Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-     CopyText('PLATFORM ADMINISTRATION',style:t.textTheme.labelSmall?.copyWith(color:s.primary,letterSpacing:1.5,fontWeight:FontWeight.w800)),
-     const SizedBox(height:6),CopyText(name.isEmpty?'Welcome, administrator':'Welcome, '+name,style:t.textTheme.headlineSmall?.copyWith(fontWeight:FontWeight.w800,height:1.15)),
-     const SizedBox(height:5),const CopyText('Manage your solar company network.'),
+  return RefreshIndicator(onRefresh:reload,child:ListView(
+   physics:const AlwaysScrollableScrollPhysics(),
+   padding:const EdgeInsets.fromLTRB(18,14,18,24),
+   children:[
+    Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      CopyText('PLATFORM ADMINISTRATION',style:t.textTheme.labelSmall?.copyWith(color:s.primary,letterSpacing:1.5,fontWeight:FontWeight.w800)),
+      const SizedBox(height:6),
+      CopyText(name.isEmpty?'Welcome, administrator':'Welcome, '+name,
+        style:t.textTheme.headlineSmall?.copyWith(fontWeight:FontWeight.w800,height:1.15)),
+      const SizedBox(height:5),const CopyText('Manage your solar company network.'),
     ])),const SizedBox(width:8),TideAvatar(name.isEmpty?'Admin':name,size:48)]),
-   const SizedBox(height:18),
-   ReactiveResourceBuilder<Map<String,dynamic>>(resource:resource,builder:(c,snapshot){
-    if(snapshot.hasError)return TideNotice(userError(snapshot.error),title:'Unable to load companies',error:true,retry:reload);
-    if(!snapshot.hasData)return const TideLoading();
-    final data=snapshot.data!;final companies=rows(data['items']);final da=companies.where((r)=>r['companyKind']=='DemandAggregator').length;
-    final installers=companies.where((r)=>r['companyKind']=='Installer').length;
-    final active=companies.where((r)=>r['active']==true).length;
-    final inactive=companies.length-active;final counts=obj(data['memberCounts']);
-    return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-     _NetworkOverview(total:companies.length,active:active,inactive:inactive,da:da,installers:installers,brand:widget.brand,onOpen:()=>after(widget.openCompanies)),
-     const SizedBox(height:20),const TideSection(title:'Manage your network',subtitle:'Choose what you want to do'),const SizedBox(height:10),
-     LayoutBuilder(builder:(c,box){
+    const SizedBox(height:18),
+    // Keep commands visible even when the company directory cannot load.
+    // Previously a single failing GET hid both Register Company and Open Workspace.
+    const TideSection(title:'Manage your network',subtitle:'Choose what you want to do'),
+    const SizedBox(height:10),
+    LayoutBuilder(builder:(c,box){
       final tiles=<Widget>[
-       _AdminAction(icon:Icons.add_business_rounded,title:'Register company',subtitle:'Add a DA or Installer',onTap:()=>after(widget.register)),
-       _AdminAction(icon:Icons.space_dashboard_outlined,title:'Open workspace',subtitle:'Work inside a company',onTap:()=>after(widget.choose)),
+        _AdminAction(icon:Icons.add_business_rounded,title:'Register company',
+          subtitle:'Add a DA or Installer',onTap:()=>after(widget.register)),
+        _AdminAction(icon:Icons.space_dashboard_outlined,title:'Open workspace',
+          subtitle:'Work inside a company',onTap:()=>after(widget.choose)),
       ];
-      return box.maxWidth>=280&&MediaQuery.textScalerOf(c).scale(14)<=17?Row(crossAxisAlignment:CrossAxisAlignment.start,children:[Expanded(child:tiles[0]),const SizedBox(width:10),Expanded(child:tiles[1])]):Column(children:[tiles[0],const SizedBox(height:10),tiles[1]]);
-     }),
-     const SizedBox(height:10),if(widget.reactiveUnread==null)_notifications(t,widget.unread)else Obx(()=>_notifications(t,widget.reactiveUnread!.value)),
-     const SizedBox(height:24),TideSection(title:'Company directory',subtitle:'Open a company to see its details',trailing:TextButton(onPressed:()=>after(widget.openCompanies),child:const CopyText('View all'))),
-     Obx(()=>_directory(companies,counts,data)),
-    ]);
-   }),
-  ]));
+      return box.maxWidth>=280&&MediaQuery.textScalerOf(c).scale(14)<=17
+        ?Row(crossAxisAlignment:CrossAxisAlignment.start,
+          children:[Expanded(child:tiles[0]),const SizedBox(width:10),Expanded(child:tiles[1])])
+        :Column(children:[tiles[0],const SizedBox(height:10),tiles[1]]);
+    }),
+    const SizedBox(height:10),
+    if(widget.reactiveUnread==null)_notifications(t,widget.unread)
+    else Obx(()=>_notifications(t,widget.reactiveUnread!.value)),
+    const SizedBox(height:24),
+    ReactiveResourceBuilder<Map<String,dynamic>>(resource:resource,builder:(c,snapshot){
+      if(snapshot.hasError){
+        final failure=snapshot.error;
+        final diagnostic=failure is ApiFailure?failure.diagnosticSummary:'';
+        return TideNotice(diagnostic.isEmpty?userError(failure):
+          userError(failure)+'\n'+diagnostic,
+          title:'Unable to load companies',error:true,retry:reload);
+      }
+      if(!snapshot.hasData)return const TideLoading();
+      final data=snapshot.data!;
+      final companies=rows(data['items']);
+      final da=companies.where((r)=>r['companyKind']=='DemandAggregator').length;
+      final installers=companies.where((r)=>r['companyKind']=='Installer').length;
+      final active=companies.where((r)=>r['active']==true).length;
+      final inactive=companies.length-active;
+      final counts=obj(data['memberCounts']);
+      return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        _NetworkOverview(total:companies.length,active:active,inactive:inactive,
+          da:da,installers:installers,brand:widget.brand,
+          onOpen:()=>after(widget.openCompanies)),
+        const SizedBox(height:24),
+        TideSection(title:'Company directory',subtitle:'Open a company to see its details',
+          trailing:TextButton(onPressed:()=>after(widget.openCompanies),
+            child:const CopyText('View all'))),
+        Obx(()=>_directory(companies,counts,data)),
+      ]);
+    }),
+   ],
+  ));
  }
  Widget _notifications(ThemeData t,int unread)=>TideSurface(onTap:widget.openNotifications,padding:const EdgeInsets.all(13),child:Row(children:[
       const TideGlyph(Icons.notifications_active_outlined,size:44),const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[CopyText('Notifications',style:t.textTheme.titleSmall),CopyText(unread==0?'No unread notifications':unread.toString()+' unread updates',style:t.textTheme.bodySmall)])),
