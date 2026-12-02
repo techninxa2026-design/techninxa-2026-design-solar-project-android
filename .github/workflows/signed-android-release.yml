@@ -95,7 +95,7 @@ jobs:
           status=$(curl --silent --show-error --connect-timeout 15 --max-time 60 \
             --header "Authorization: Bearer $PUBLISH_TOKEN" \
             --output "$ready_file" --write-out '%{http_code}' \
-            https://idcoldrs.com/app/ci/publish/ready)
+            https://idcolda.com/app/ci/publish/ready)
           case "$status" in
             200) ;;
             401) echo "::error::Publishing token does not match the VPS configuration."; exit 1 ;;
@@ -119,7 +119,7 @@ jobs:
           fi
           digest=$(sha256sum "$apk" | cut -d ' ' -f1)
           # Fetch the current release first; a retry after successful publication is safe.
-          manifest=$(curl --fail --silent --show-error --connect-timeout 15 --max-time 60 https://idcoldrs.com/api/v1/public/android-release)
+          manifest=$(curl --fail --silent --show-error --connect-timeout 15 --max-time 60 https://idcolda.com/api/v1/public/android-release)
           current=$(jq -er 'if .available == true then .versionCode elif .available == false then 0 else error("invalid manifest") end' <<< "$manifest")
           if (( current > build )); then
             echo "::error::The server already has a higher build number. Increase the CI build number offset."
@@ -132,19 +132,19 @@ jobs:
               --header "Authorization: Bearer $PUBLISH_TOKEN" \
               --form "apk=@$apk;type=application/vnd.android.package-archive" \
               --form "notes=Automated Android release $build" \
-              https://idcoldrs.com/app/ci/publish)
+              https://idcolda.com/app/ci/publish)
             jq -e --argjson build "$build" --arg sha "$digest" '.versionCode == $build and .sha256 == $sha' <<< "$response" >/dev/null
           fi
-          manifest=$(curl --fail --silent --show-error --connect-timeout 15 --max-time 60 https://idcoldrs.com/api/v1/public/android-release)
+          manifest=$(curl --fail --silent --show-error --connect-timeout 15 --max-time 60 https://idcolda.com/api/v1/public/android-release)
           jq -e --argjson build "$build" --arg sha "$digest" '.available == true and .versionCode == $build and .sha256 == $sha' <<< "$manifest" >/dev/null
           # Verify the actual permanent QR download, not only the metadata.
           downloaded=$(mktemp)
           trap 'rm -f "$downloaded"' EXIT
           curl --fail --silent --show-error --connect-timeout 15 --max-time 900 \
-            --output "$downloaded" https://idcoldrs.com/app/download
+            --output "$downloaded" https://idcolda.com/app/download
           [[ $(sha256sum "$downloaded" | cut -d ' ' -f1) == "$digest" ]] || { echo "::error::Public APK bytes do not match the published build."; exit 1; }
           echo "Published IDCOLDA build $build successfully. QR download and update manifest are synchronized."
-          printf '### Published IDCOLDA build %s\n\n[Download verified APK](https://idcoldrs.com/app/download)\n' "$build" >> "$GITHUB_STEP_SUMMARY"
+          printf '### Published IDCOLDA build %s\n\n[Download verified APK](https://idcolda.com/app/download)\n' "$build" >> "$GITHUB_STEP_SUMMARY"
       - name: Remove temporary signing material
         if: always()
         run: rm -f "$RUNNER_TEMP/idcolda-release.jks"
