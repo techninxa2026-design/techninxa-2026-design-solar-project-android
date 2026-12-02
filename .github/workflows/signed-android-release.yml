@@ -2,6 +2,15 @@ name: IDCOLDA signed Android release
 on:
   push:
     branches: [main]
+    paths:
+      - 'lib/**'
+      - 'android/**'
+      - 'assets/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - 'setup-android.sh'
+      - 'Scripts/**'
+      - '.github/workflows/signed-android-release.yml'
   workflow_dispatch:
 permissions:
   contents: write
@@ -109,10 +118,20 @@ jobs:
           asset=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" \
             --jq '.assets[] | select(.name == "IDCOLDA.apk") | .size')
           [[ "$asset" == "$size" ]] || { echo "::error::Public APK asset size mismatch."; exit 1; }
+          # Verify the downloadable asset bytes, not just GitHub's metadata.
+          mkdir -p "$RUNNER_TEMP/idcolda-public-verify"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" \
+            --pattern IDCOLDA.apk --dir "$RUNNER_TEMP/idcolda-public-verify" --clobber
+          [[ $(sha256sum "$RUNNER_TEMP/idcolda-public-verify/IDCOLDA.apk" | cut -d ' ' -f1) == "$digest" ]] || {
+            echo "::error::Downloaded public APK checksum mismatch."
+            exit 1
+          }
           printf '### Public IDCOLDA download\n\n[Download signed APK](%s)\n\nBuild %s; SHA-256: `%s`.\n' \
             "$url" "$build" "$digest" >> "$GITHUB_STEP_SUMMARY"
-      - name: Publish signed APK automatically to IDCOLDA
+      - name: Try optional MVC server APK sync (public release stays independent)
+        id: mvc_upload
         if: steps.signing.outputs.ready == 'true'
+        continue-on-error: true
         shell: bash
         env:
           PUBLISH_TOKEN: ${{ secrets.IDCOLDA_PUBLISH_TOKEN }}
@@ -183,6 +202,20 @@ jobs:
           [[ $(sha256sum "$downloaded" | cut -d ' ' -f1) == "$digest" ]] || { echo "::error::Public APK bytes do not match the published build."; exit 1; }
           echo "Published IDCOLDA build $build successfully. QR download and update manifest are synchronized."
           printf '### Published IDCOLDA build %s\n\n[Download verified APK](https://idcolda.com/app/download)\n' "$build" >> "$GITHUB_STEP_SUMMARY"
+      - name: Report public release and optional server sync
+        if: always() && steps.signing.outputs.ready == 'true'
+        shell: bash
+        env:
+          MVC_RESULT: ${{ steps.mvc_upload.outcome }}
+        run: |
+          echo "### Android public APK download" >> "$GITHUB_STEP_SUMMARY"
+          echo "https://github.com/$GITHUB_REPOSITORY/releases/download/idcolda-android-latest/IDCOLDA.apk" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$MVC_RESULT" == "success" ]]; then
+            echo "Optional MVC in-app update metadata: synchronized." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::Optional MVC APK upload did not complete. Public GitHub download is still available; native in-app update manifest is not synchronized."
+            echo "Optional MVC server upload: not synchronized (see preceding step)." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Remove temporary signing material
         if: always()
         run: rm -f "$RUNNER_TEMP/idcolda-release.jks"
