@@ -61,7 +61,7 @@ class _AdminHomeState extends State<AdminHome>{
         final failure=snapshot.error;
         final diagnostic=failure is ApiFailure?failure.diagnosticSummary:'';
         return TideNotice(diagnostic.isEmpty?userError(failure):
-          userError(failure)+'\\n'+diagnostic,
+          userError(failure)+'\n'+diagnostic,
           title:'Unable to load companies',error:true,retry:reload);
       }
       if(!snapshot.hasData)return const TideLoading();
