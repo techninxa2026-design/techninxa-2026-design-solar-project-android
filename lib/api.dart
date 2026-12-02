@@ -22,6 +22,12 @@ class ApiFailure implements Exception {
   String get diagnosticSummary=>[if(status>0)'HTTP $status',if(traceId!=null)'Reference: $traceId'].join(' | ');
 }
 String userError(Object? error)=>error is ApiFailure?error.message:'Something went wrong. Please try again.';
+// Display only bounded HTTP status/trace ID on supportable failure screens;
+// never include response bodies, login details, tokens or exception internals.
+String userErrorWithReference(Object? error){
+ final summary=error is ApiFailure?error.diagnosticSummary:'';
+ return summary.isEmpty?userError(error):userError(error)+'\n'+summary;
+}
 class Upload {
   final String name;
   final Uint8List bytes;
