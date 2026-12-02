@@ -4,7 +4,7 @@ on:
     branches: [main]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: idcolda-signed-android-${{ github.ref }}
   cancel-in-progress: false
@@ -73,6 +73,42 @@ jobs:
           path: release/
           if-no-files-found: error
           retention-days: 14
+      # Public distribution must not depend on the private MVC upload token or
+      # Cloudflare's request-body limit. Keep the existing IDCOLDA release key.
+      - name: Publish public GitHub Release APK
+        if: steps.signing.outputs.ready == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          current_head=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [[ "$current_head" != "$GITHUB_SHA" ]]; then
+            echo "Newer main exists; skip publication of stale APK."
+            exit 0
+          fi
+          build=$((10000 + GITHUB_RUN_NUMBER))
+          apk="release/IDCOLDA-$build.apk"
+          test -s "$apk"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$apk" >/dev/null
+          digest=$(sha256sum "$apk" | cut -d ' ' -f1)
+          size=$(stat -c %s "$apk")
+          tag="idcolda-android-latest"
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/IDCOLDA.apk"
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" --title "IDCOLDA Android latest" \
+              --notes "Verified signed Android release. Use the same IDCOLDA signing key to update installed apps."
+          fi
+          gh release upload "$tag" "$apk#IDCOLDA.apk" --clobber --repo "$GITHUB_REPOSITORY"
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" \
+            --title "IDCOLDA Android (build $build)" \
+            --notes "Android build $build. SHA-256: $digest. Size: $size bytes. Signed with the existing IDCOLDA release keystore."
+          asset=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" \
+            --jq '.assets[] | select(.name == "IDCOLDA.apk") | .size')
+          [[ "$asset" == "$size" ]] || { echo "::error::Public APK asset size mismatch."; exit 1; }
+          printf '### Public IDCOLDA download\n\n[Download signed APK](%s)\n\nBuild %s; SHA-256: `%s`.\n' \
+            "$url" "$build" "$digest" >> "$GITHUB_STEP_SUMMARY"
       - name: Publish signed APK automatically to IDCOLDA
         if: steps.signing.outputs.ready == 'true'
         shell: bash
