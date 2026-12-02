@@ -1,0 +1,36 @@
+name: Recover signed IDCOLDA public APK filename
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/recover-signed-public-release.yml'
+permissions:
+  actions: read
+  contents: write
+jobs:
+  recover:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Publish already verified build 10011 under permanent filename
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          gh run download 46840074200 --repo "$GITHUB_REPOSITORY" \
+            --name IDCOLDA-signed-APK-11 --dir release
+          (cd release && sha256sum --check SHA256SUMS.txt)
+          cp release/IDCOLDA-10011.apk release/IDCOLDA.apk
+          tag=idcolda-android-latest
+          gh release upload "$tag" release/IDCOLDA.apk --clobber \
+            --repo "$GITHUB_REPOSITORY"
+          size=$(stat -c %s release/IDCOLDA.apk)
+          asset=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" \
+            --jq '.assets[] | select(.name == "IDCOLDA.apk") | .size')
+          [[ "$asset" == "$size" ]] || {
+            echo "::error::Permanent public APK asset was not verified."
+            exit 1
+          }
+          echo "Published stable public URL with a signed, checksum-matched APK."
+          echo "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/IDCOLDA.apk" >> "$GITHUB_STEP_SUMMARY"

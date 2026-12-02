@@ -100,7 +100,9 @@ jobs:
               --target "$GITHUB_SHA" --title "IDCOLDA Android latest" \
               --notes "Verified signed Android release. Use the same IDCOLDA signing key to update installed apps."
           fi
-          gh release upload "$tag" "$apk#IDCOLDA.apk" --clobber --repo "$GITHUB_REPOSITORY"
+          cp "$apk" "release/IDCOLDA.apk"
+          # GitHub uses the filename for asset URLs; suffixes only change labels.
+          gh release upload "$tag" "release/IDCOLDA.apk" --clobber --repo "$GITHUB_REPOSITORY"
           gh release edit "$tag" --repo "$GITHUB_REPOSITORY" \
             --title "IDCOLDA Android (build $build)" \
             --notes "Android build $build. SHA-256: $digest. Size: $size bytes. Signed with the existing IDCOLDA release keystore."
