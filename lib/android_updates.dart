@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import 'copy.dart';
+import 'api.dart' show host;
 
 class AndroidRelease {
  final int code,bytes;
@@ -49,7 +50,7 @@ class AndroidUpdateCoordinator with WidgetsBindingObserver {
   try{
    final installed=await channel.invokeMapMethod<String,dynamic>('installedVersion');
    final code=installed?['code'];if(code is! int)throw StateError('installed version unavailable');
-   final request=http.Request('GET',Uri.https('idcoldrs.com','/api/v1/public/android-release'))..followRedirects=false;
+   final request=http.Request('GET',Uri.https(host,'/api/v1/public/android-release'))..followRedirects=false;
    request.headers['Cache-Control']='no-cache, no-store';
    final response=await _client.send(request).timeout(const Duration(seconds:10));
    if(response.statusCode!=200){await response.stream.drain<void>().timeout(const Duration(seconds:10));throw StateError('unavailable');}
