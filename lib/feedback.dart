@@ -2,6 +2,15 @@ import 'package:flutter/material.dart';
 import 'copy.dart';
 
 enum FeedbackKind { success, error, info }
+
+/// A saved record can still have a failed external delivery; do not present it
+/// as an unqualified success or encourage the user to repeat the mutation.
+({String message, FeedbackKind kind}) mutationFeedback(dynamic result) {
+  if (result is Map && result['deliveryWarning'] == true) {
+    return (message: 'Changes were saved, but delivery could not be confirmed. Review the record before retrying.', kind: FeedbackKind.info);
+  }
+  return (message: 'Your changes were saved successfully.', kind: FeedbackKind.success);
+}
 final feedbackMessenger=GlobalKey<ScaffoldMessengerState>();
 
 /// Root messenger survives sign-in/out and form route transitions.

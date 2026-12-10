@@ -6,6 +6,13 @@ import 'package:idcolda/theme.dart';
 import 'package:idcolda/hierarchy_board.dart';
 
 void main(){
+ test('Mutation feedback distinguishes saved records from delivery warnings',(){
+  expect(mutationFeedback({'saved':true}).kind,FeedbackKind.success);
+  final warning=mutationFeedback({'saved':true,'deliveryWarning':true});
+  expect(warning.kind,FeedbackKind.info);
+  expect(warning.message,contains('delivery could not be confirmed'));
+  expect(mutationFeedback(null).kind,FeedbackKind.success);
+ });
  testWidgets('Branded feedback has meaningful title and can be dismissed',(tester)async{
   await tester.pumpWidget(MaterialApp(home:Scaffold(body:Builder(builder:(c)=>TextButton(onPressed:()=>showFeedback('Record saved',context:c,kind:FeedbackKind.success),child:const Text('Save'))))));
   await tester.tap(find.text('Save'));await tester.pumpAndSettle();
